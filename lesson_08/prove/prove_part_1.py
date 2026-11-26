@@ -28,15 +28,29 @@ SLOW_SPEED = 100
 FAST_SPEED = 1
 speed = SLOW_SPEED
 
-# TODO: Add any functions needed here.
-
 def solve_path(maze):
     """ Solve the maze and return the path found between the start and end positions.  
         The path is a list of positions, (x, y) """
     path = []
-    # TODO: Solve the maze recursively while tracking the correct path.
 
-    # Hint: You can create an inner function to do the recursion
+    def search(row, col):
+        maze.move(row, col, COLOR)
+        path.append((row, col))
+
+        if maze.at_end(row, col):
+            return True
+
+        for next_row, next_col in maze.get_possible_moves(row, col):
+            if maze.can_move_here(next_row, next_col) and search(next_row, next_col):
+                return True
+
+        maze.restore(row, col)
+        path.pop()
+        return False
+
+    start_row, start_col = maze.get_start_pos()
+    if not search(start_row, start_col):
+        return []
 
     return path
 

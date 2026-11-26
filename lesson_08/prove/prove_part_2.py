@@ -21,11 +21,11 @@ position:
 
 What would be your strategy?
 
-<Answer here>
+I would keep track of the previous cell each time a thread moves to a new cell. Once a thread finds the exit, I could use those saved positions to work backward to the starting point and draw the path it took.
 
 Why would it work?
 
-<Answer here>
+Each cell would remember where it came from, so I could trace the path backward from the exit to the start. This would let me recreate the exact path that led to the solution.
 
 """
 
@@ -67,6 +67,7 @@ current_color_index = 0
 thread_count = 0
 stop = False
 speed = SLOW_SPEED
+search_lock = threading.Lock()
 
 def get_color():
     """ Returns a different color when called """
@@ -78,17 +79,59 @@ def get_color():
     return color
 
 
-# TODO: Add any function(s) you need, if any, here.
-
-
 def solve_find_end(maze):
     """ Finds the end position using threads. Nothing is returned. """
-    # When one of the threads finds the end position, stop all of them.
+    global current_color_index
     global stop
-    stop = False
+    global thread_count
 
+    with search_lock:
+        current_color_index = 0
+        stop = False
+        thread_count = 0
 
+    def search(row, col, color):
+        global stop
+        global thread_count
 
+        with search_lock:
+            if stop:
+                return
+            if maze.at_end(row, col):
+                stop = True
+                return
+
+            next_positions = []
+            for next_row, next_col in maze.get_possible_moves(row, col):
+                if maze.can_move_here(next_row, next_col):
+                    maze.move(next_row, next_col, color)
+                    next_positions.append((next_row, next_col))
+
+        if not next_positions:
+            return
+
+        threads = []
+        for next_row, next_col in next_positions[1:]:
+            with search_lock:
+                if stop:
+                    break
+                branch_color = get_color()
+                thread_count += 1
+                thread = threading.Thread(
+                    target=search,
+                    args=(next_row, next_col, branch_color)
+                )
+                threads.append(thread)
+                thread.start()
+
+        if not stop:
+            search(*next_positions[0], color)
+
+        for thread in threads:
+            thread.join()
+
+    start_row, start_col = maze.get_start_pos()
+    search(start_row, start_col, get_color())
 
 def find_end(log, filename, delay):
     """ Do not change this function """
